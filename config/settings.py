@@ -1,0 +1,48 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from functools import lru_cache
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Database
+    database_url: str = "postgresql+asyncpg://mlb:mlb@localhost:5432/mlb_analysis"
+    database_url_sync: str = "postgresql+psycopg2://mlb:mlb@localhost:5432/mlb_analysis"
+
+    # Redis / Celery
+    redis_url: str = "redis://localhost:6379/0"
+    celery_broker_url: str = "redis://localhost:6379/1"
+    celery_result_backend: str = "redis://localhost:6379/2"
+
+    # External APIs
+    the_odds_api_key: str = ""
+    weather_api_key: str = ""
+
+    # Proxy
+    http_proxy: str = ""
+    https_proxy: str = ""
+
+    # App
+    log_level: str = "INFO"
+    env: str = "development"
+
+    # Scraping delays (seconds)
+    scrape_delay_min: float = 1.0
+    scrape_delay_max: float = 3.0
+    scrape_timeout: int = 30
+    scrape_retries: int = 3
+
+    # Cache TTL (seconds)
+    cache_ttl_lineups: int = 300        # 5 min — lineups change fast
+    cache_ttl_injuries: int = 600       # 10 min
+    cache_ttl_weather: int = 900        # 15 min
+    cache_ttl_stats: int = 3600         # 1 hour
+    cache_ttl_schedule: int = 7200      # 2 hours
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()
