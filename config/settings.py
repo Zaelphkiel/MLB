@@ -39,6 +39,25 @@ class Settings(BaseSettings):
     cache_ttl_stats: int = 3600         # 1 hour
     cache_ttl_schedule: int = 7200      # 2 hours
 
+    # Chrome browser (user's real Chrome for BetBoom + X.com)
+    # Mode 1 — CDP: launch Chrome with --remote-debugging-port=9222 first
+    chrome_cdp_url: str = "http://localhost:9222"
+    # Mode 2 — Profile: path to Chrome User Data directory
+    # Windows example: C:/Users/Name/AppData/Local/Google/Chrome/User Data
+    # macOS example: /Users/Name/Library/Application Support/Google/Chrome
+    chrome_profile_path: str = ""
+    chrome_profile_name: str = "Default"
+
+    # BetBoom
+    betboom_base_url: str = "https://betboom.ru"
+    betboom_mlb_url: str = "https://betboom.ru/sport/baseball"
+
+    # X.com search
+    twitter_search_accounts: str = (
+        "mlbtraderumors,rotowire,Ken_Rosenthal,JonHeyman,Feinsand,"
+        "Buster_ESPN,MattWiner,CespedesFamily,hoodietommy"
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -74,6 +74,21 @@ app.conf.update(
             "task": "src.scheduler.tasks.run_pre_game_analysis",
             "schedule": crontab(hour="12,16,19", minute=0),
         },
+        # ---- BetBoom: refresh odds every 20 min during live betting hours ----
+        "fetch-betboom-odds": {
+            "task": "src.scheduler.tasks.fetch_betboom_odds",
+            "schedule": crontab(minute="*/20", hour="11-23"),
+        },
+        # ---- Twitter/X.com: MLB news every 10 min ----
+        "fetch-twitter-news": {
+            "task": "src.scheduler.tasks.fetch_twitter_news",
+            "schedule": crontab(minute="*/10"),
+        },
+        # ---- Full betting card: generate at 11 AM, 2 PM, 5 PM ET ----
+        "run-betting-pipeline": {
+            "task": "src.scheduler.tasks.run_betting_pipeline",
+            "schedule": crontab(hour="11,14,17", minute=30),
+        },
     },
 )
 

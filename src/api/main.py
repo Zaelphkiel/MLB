@@ -8,7 +8,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routers import games, teams, players, analysis
+from src.api.routers import games, teams, players, analysis, betting
 
 log = structlog.get_logger()
 
@@ -24,7 +24,7 @@ app = FastAPI(
     title="MLB Analysis API",
     description=(
         "Ultra MLB match analysis — stats, lineups, injuries, weather, "
-        "predictions from 50+ sources."
+        "predictions from 50+ sources. BetBoom integration with AI value bet engine."
     ),
     version="0.1.0",
     lifespan=lifespan,
@@ -41,6 +41,7 @@ app.include_router(games.router, prefix="/games", tags=["games"])
 app.include_router(teams.router, prefix="/teams", tags=["teams"])
 app.include_router(players.router, prefix="/players", tags=["players"])
 app.include_router(analysis.router, prefix="/analysis", tags=["analysis"])
+app.include_router(betting.router, prefix="/betting", tags=["betting"])
 
 
 @app.get("/", tags=["root"])

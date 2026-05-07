@@ -160,5 +160,117 @@ def daily(
     run(_run())
 
 
+@app.command()
+def bet(
+    game_date: Optional[str] = typer.Argument(None, help="Date YYYY-MM-DD (default: today)"),
+    top: int = typer.Option(5, "--top", help="Show top N value bets"),
+):
+    """🎯 Full AI betting card — BetBoom odds + value bets for today."""
+    from src.analysis.betting.betting_pipeline import BettingPipeline
+
+    async def _run():
+        d = date.fromisoformat(game_date) if game_date else date.today()
+        pipeline = BettingPipeline()
+        card = await pipeline.run_daily(d)
+        console.print(card.to_summary_text())
+
+        # Detailed table of value bets
+        top_bets = card.top_bets(top)
+        if top_bets:
+            table = Table(
+                title=f"Top {len(top_bets)} Value Bets — {d}",
+                show_lines=True,
+                style="green",
+            )
+            table.add_column("#", style="dim", width=3)
+            table.add_column("Game", min_width=25)
+            table.add_column("Market")
+            table.add_column("Bet")
+            table.add_column("Odds", justify="right")
+            table.add_column("EV", justify="right")
+            table.add_column("Edge", justify="right")
+            table.add_column("Conf")
+            table.add_column("Rec", style="bold")
+
+            for i, g in enumerate(top_bets, 1):
+                b = g.best_bet
+                if not b:
+                    continue
+                table.add_row(
+                    str(i),
+                    f"{g.away_team} @ {g.home_team}",
+                    b.market_name[:20],
+                    b.bet_label[:25],
+                    str(b.odds),
+                    f"{b.expected_value:+.2%}",
+                    f"{b.edge:+.1%}",
+                    b.confidence,
+                    g.recommendation,
+                )
+            console.print(table)
+
+    run(_run())
+
+
+@app.command()
+def betboom():
+    """Show all current BetBoom MLB markets."""
+    from src.collectors.betboom import BetBoomCollector
+
+    async def _run():
+        col = BetBoomCollector()
+        games = await col.collect()
+        for g in games:
+            console.print(f"\n[bold cyan]{g.away_team} @ {g.home_team}[/bold cyan] — {g.game_time}")
+            for m in g.markets:
+                console.print(f"  [yellow]{m.name}[/yellow] ({m.category})")
+                for o in m.options:
+                    console.print(
+                        f"    {o.label:30s} odds={o.odds:.2f}  "
+                        f"impl={o.implied_prob:.1%}"
+                        + (f"  line={o.line}" if o.line else "")
+                    )
+
+    run(_run())
+
+
+@app.command()
+def twitter(
+    query: Optional[str] = typer.Argument(None, help="Search query or team name"),
+    limit: int = typer.Option(20, help="Max tweets"),
+):
+    """Search X.com for MLB news via your Chrome browser."""
+    from src.collectors.twitter import TwitterCollector
+
+    async def _run():
+        col = TwitterCollector()
+        if query:
+            tweets = await col.search_team_news(query)
+        else:
+            tweets = await col.collect()
+            tweets = tweets[:limit]
+
+        table = Table(title="X.com / Twitter MLB News", show_lines=True)
+        table.add_column("Handle", style="cyan", width=18)
+        table.add_column("Text", min_width=50)
+        table.add_column("Tags")
+        table.add_column("Time", width=12)
+        table.add_column("Priority", width=8)
+
+        for t in tweets[:limit]:
+            tags = ", ".join(t.tags) if hasattr(t, "tags") else ""
+            prio = "⭐" if (hasattr(t, "is_priority_source") and t.is_priority_source) else ""
+            table.add_row(
+                f"@{t.author_handle}" if hasattr(t, "author_handle") else "",
+                (t.text if hasattr(t, "text") else "")[:80],
+                tags,
+                (t.timestamp if hasattr(t, "timestamp") else "")[:16],
+                prio,
+            )
+        console.print(table)
+
+    run(_run())
+
+
 if __name__ == "__main__":
     app()

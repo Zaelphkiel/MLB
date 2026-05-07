@@ -253,3 +253,74 @@ def run_pre_game_analysis(self: Any, game_date: str | None = None) -> dict:
         return run_async(_run())
     except Exception as exc:
         raise self.retry(exc=exc, countdown=120)
+
+
+# ─── BetBoom ──────────────────────────────────────────────────────────────────
+
+@app.task(name="src.scheduler.tasks.fetch_betboom_odds", bind=True, max_retries=2)
+def fetch_betboom_odds(self: Any) -> dict:
+    """Refresh BetBoom MLB odds via user's Chrome browser."""
+    from src.collectors.betboom import BetBoomCollector
+
+    async def _run() -> dict:
+        col = BetBoomCollector()
+        games = await col.collect()
+        markets_total = sum(len(g.markets) for g in games)
+        log.info("betboom_odds_refreshed", games=len(games), markets=markets_total)
+        return {"games": len(games), "markets": markets_total}
+
+    try:
+        return run_async(_run())
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=120)
+
+
+# ─── Twitter / X.com ──────────────────────────────────────────────────────────
+
+@app.task(name="src.scheduler.tasks.fetch_twitter_news", bind=True, max_retries=2)
+def fetch_twitter_news(self: Any) -> dict:
+    """Fetch latest MLB news from X.com via user's Chrome."""
+    from src.collectors.twitter import TwitterCollector
+
+    async def _run() -> dict:
+        col = TwitterCollector()
+        tweets = await col.collect()
+        injury_count = sum(1 for t in tweets if "injury" in (t.tags if hasattr(t, "tags") else []))
+        log.info("twitter_news_refreshed", tweets=len(tweets), injuries=injury_count)
+        return {"tweets": len(tweets), "injury_items": injury_count}
+
+    try:
+        return run_async(_run())
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=60)
+
+
+# ─── Full Betting Pipeline ────────────────────────────────────────────────────
+
+@app.task(name="src.scheduler.tasks.run_betting_pipeline", bind=True, max_retries=2)
+def run_betting_pipeline(self: Any, game_date: str | None = None) -> dict:
+    """Run AI betting pipeline — BetBoom + all sources → value bets."""
+    from src.analysis.betting.betting_pipeline import BettingPipeline
+
+    async def _run() -> dict:
+        d = date.fromisoformat(game_date) if game_date else date.today()
+        pipeline = BettingPipeline()
+        card = await pipeline.run_daily(d)
+        top_bets = card.top_bets(10)
+        log.info(
+            "betting_pipeline_complete",
+            date=str(d),
+            games=card.total_games,
+            value_bets=len(top_bets),
+        )
+        return {
+            "date": str(d),
+            "total_games": card.total_games,
+            "value_bets_found": len(top_bets),
+            "summary": card.to_summary_text()[:500],
+        }
+
+    try:
+        return run_async(_run())
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=120)
